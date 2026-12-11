@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Monitor from "../models/Monitor.js";
 
 export const createMonitorController = async (req, res) => {
@@ -114,7 +115,6 @@ export const getMonitor = async (req, res) => {
     }
 }
 
-import mongoose from "mongoose";
 
 export const updateMonitor = async (req, res) => {
     try {
@@ -178,3 +178,92 @@ export const updateMonitor = async (req, res) => {
         });
     }
 };
+
+export const deleteMonitor = async (req, res) => {
+    try {
+        const userId = req.userId;
+        if(!userId){
+            return res.status(401).json({
+                msg: "Unauthorized"
+            })
+        }
+
+        const {monitorId} = req.params;
+        if(!monitorId){
+            return res.status(404).json({
+                msg: "monitorId not found"
+            })
+        }
+
+        const deleteMonitor = await Monitor.findOneAndDelete({
+            _id: monitorId,
+            userId
+        })
+
+        if(!deleteMonitor){
+            return res.status(404).json({
+                msg: "monitor not found"
+            })
+        }
+
+        return res.status(200).json({
+            msg: "monitor deleted successfully",
+            deleteMonitor
+        })
+    } catch (error) {
+        console.log("Error while deleting the monitor: ", error)
+        return res.status(500).json({
+            msg: "Internal Server Error"
+        })
+    }
+}
+
+export const toggleMonitor = async (req, res) => {
+    try {
+        const userId = req.userId
+        if(!userId){
+            return res.status(401).json({
+                msg: "Unauthorized"
+            })
+        }
+
+        const {monitorId} = req.params;
+        if(!mongoose.isValidObjectId(monitorId)){
+            return res.status(400).json({
+                msg: "Invalid monitor ID"
+            })
+        }
+
+        const {isActive} = req.body
+        if(typeof isActive !== "boolean"){
+            return res.status(400).json({
+                msg: "isActive must be a boolean"
+            })
+        }
+
+       const updatedMonitor = await Monitor.findOneAndUpdate(
+            { _id: monitorId, userId },
+            { $set: { isActive } },
+            { new: true, runValidators: true }
+        );
+
+        if(!updatedMonitor){
+            return res.status(404).json({
+                msg: "Monitor not found"
+            })
+        }
+
+        return res.status(200).json({
+            msg: isActive
+                ? "Monitor resumed successfully"
+                : "Monitor paused successfully",
+            updatedMonitor
+        })
+
+    } catch (error) {
+        console.log("Error while toggling monitor: ", error)
+        return res.status(500).json({
+            msg: "Internal Server Error"
+        })
+    }
+}
